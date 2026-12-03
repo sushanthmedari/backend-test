@@ -75,7 +75,7 @@ There is one table, `items`. Relevant columns:
 
 `catalog/queries.py` includes a short cheatsheet for `conn.execute(...)`, `.fetchall()`, and `.commit()` — use that if `sqlite3` is new.
 
-Needs a working `connect()` from Task 1. Does not require Task 2.
+Does **not** depend on Task 1 or Task 2 (tests supply their own DB connection).
 
 Success: `tests/test_task3_queries.py` green.
 

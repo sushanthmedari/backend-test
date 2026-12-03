@@ -1,16 +1,45 @@
 """Task 3 — implement small SQL helpers in catalog/queries.py.
 
+Independent of Task 1: these tests open SQLite with a plain file path and do
+not use catalog.db.connect().
+
 `kind` is a column on table `items` (text per row), not a table or SQL type.
 """
 
 from __future__ import annotations
 
-from catalog.db import connect
+import sqlite3
+from pathlib import Path
+
+import pytest
+
 from catalog.queries import clear_note, count_by_kind, list_item_ids_for_kind
 
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  tag TEXT,
+  note TEXT
+);
+"""
 
-def _seed(conn) -> None:
-    # Seed with raw SQL + commit so this task only needs a working connect().
+
+@pytest.fixture()
+def task3_db(tmp_path: Path):
+    """Working DB for Task 3 only — bypasses the buggy Task 1 connect()."""
+    path = tmp_path / "task3.db"
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(_SCHEMA)
+    conn.commit()
+    yield conn, path
+    conn.close()
+
+
+def _seed(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         DELETE FROM items;
@@ -24,24 +53,28 @@ def _seed(conn) -> None:
     conn.commit()
 
 
-def test_count_by_kind(conn):
+def test_count_by_kind(task3_db):
+    conn, _path = task3_db
     _seed(conn)
     assert count_by_kind(conn) == {"system": 2, "text": 2}
 
 
-def test_list_item_ids_for_kind(conn):
+def test_list_item_ids_for_kind(task3_db):
+    conn, _path = task3_db
     _seed(conn)
     assert list_item_ids_for_kind(conn, "system") == ["b", "c"]
     assert list_item_ids_for_kind(conn, "text") == ["a", "d"]
     assert list_item_ids_for_kind(conn, "missing") == []
 
 
-def test_clear_note_persists(conn):
+def test_clear_note_persists(task3_db):
+    conn, path = task3_db
     _seed(conn)
     clear_note(conn, "b")
     conn.close()
 
-    conn2 = connect()
+    conn2 = sqlite3.connect(path)
+    conn2.row_factory = sqlite3.Row
     try:
         row = conn2.execute(
             "SELECT note FROM items WHERE item_id = 'b'"
